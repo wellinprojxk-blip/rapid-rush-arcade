@@ -155,6 +155,12 @@ export class Sfx {
     this.tone(1180, 0.05, 'triangle', 0.09);
   }
 
+  // A paddle slap against the water: short, wet, and directional enough to feel.
+  push() {
+    this.noise(0.14, 0.2, 1500);
+    this.tone(240, 0.12, 'sine', 0.12, 180);
+  }
+
   rapidClear() {
     const notes = [392, 523, 659, 784, 1046];
     notes.forEach((n, i) => this.tone(n, 0.16, 'square', 0.09, 0, i * 0.055));

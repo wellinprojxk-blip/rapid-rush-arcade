@@ -12,6 +12,7 @@ const ITEMS = {
   magnet: { value: 0, r: 21, weight: 0.14 },
   paddle: { value: 0, r: 21, weight: 0.14 },
   vest: { value: 0, r: 21, weight: 0.12 },
+  star: { value: 0, r: 19, weight: 0.1 },
 };
 
 export class PickupField {
@@ -31,7 +32,7 @@ export class PickupField {
     const roll = this.rng.next();
     let kind = 'crate';
     if (roll > 0.97) kind = 'buoy';
-    else if (roll > 0.9) kind = this.rng.pick(['magnet', 'paddle', 'vest']);
+    else if (roll > 0.9) kind = this.rng.pick(['magnet', 'paddle', 'vest', 'star']);
     else if (roll > 0.74) kind = 'fish';
     if (at) kind = at.kind;
 
@@ -208,6 +209,36 @@ export class PickupField {
       ctx.moveTo(-3, 3);
       ctx.lineTo(-10, 11);
       ctx.stroke();
+    } else if (it.kind === 'star') {
+      // Combo star: warm gold, with a turning sparkle halo.
+      const pulse = 0.72 + Math.sin(time * 5 + it.bob) * 0.28;
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
+      glow.addColorStop(0, `rgba(255, 214, 90, ${0.4 * pulse})`);
+      glow.addColorStop(1, 'rgba(255, 190, 60, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-40, -40, 80, 80);
+      ctx.save();
+      ctx.rotate(Math.sin(time * 2 + it.bob) * 0.16);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rad = i % 2 === 0 ? 20 : 8.4;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = C.accent;
+      ctx.fill();
+      ctx.strokeStyle = '#a87300';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-4, -7, 4, 7, -0.5, 0, TAU);
+      ctx.fill();
+      ctx.restore();
     } else if (it.kind === 'vest') {
       this.drawPowerDisc(ctx, C.vest);
       ctx.fillStyle = C.white;

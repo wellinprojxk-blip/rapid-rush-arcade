@@ -51,6 +51,7 @@ export class Game {
     this.shield = false;
     this.scoreBump = 0;
     this.centerBonus = false;
+    this.pushCooldown = 0;
     this.deathReason = '';
     this.maxRapid = RAPIDS[0];
     this.spawnTimer = 1;
@@ -113,6 +114,7 @@ export class Game {
     this.shield = false;
     this.scoreBump = 0;
     this.centerBonus = false;
+    this.pushCooldown = 0;
     this.deathReason = '';
     this.maxRapid = this.rapid;
     this.spawnTimer = 0.9;
@@ -195,6 +197,16 @@ export class Game {
     this.speed = flow;
 
     const steer = this.input.steer(this.raft.x);
+    if (this.pushCooldown > 0) this.pushCooldown -= dt;
+    if (this.input.pushPressed && this.pushCooldown <= 0) {
+      // PUSH OFF: burst toward the way you are steering. With no steering held,
+      // the crew pushes back toward the middle of the river.
+      const dir = steer !== 0 ? steer : this.raft.x < RIVER_MID ? 1 : -1;
+      this.raft.pushOff(dir);
+      this.pushCooldown = TUNING.pushCooldown;
+      this.river.splash(this.raft.x + dir * 26, this.raft.y + 8, 1.1);
+      this.sfx.push();
+    }
     this.raft.update(dt, steer, this.paddleTime > 0 ? 1 : 0, this.river, this.time);
     this.river.update(dt, flow);
 
@@ -310,6 +322,11 @@ export class Game {
       this.shield = true;
       this.sfx.power();
       this.hud.addFloat('LIFE VEST!', x, y - 22, C.vest, 26);
+    } else if (kind === 'star') {
+      this.combo += 3;
+      this.sfx.power();
+      this.addScore(TUNING.cratePoints * mult, x, y - 22, 'COMBO STAR', C.accent);
+      this.hud.addFloat('COMBO +3', x, y - 50, C.accent, 22);
     }
   }
 

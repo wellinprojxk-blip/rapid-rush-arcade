@@ -31,6 +31,17 @@ function panel(ctx, x, y, w, h, alpha = 0.55) {
   ctx.stroke();
 }
 
+function keycap(ctx, x, y, w, h, label, accent = false) {
+  ctx.fillStyle = accent ? 'rgba(255, 210, 63, 0.18)' : 'rgba(230, 252, 255, 0.13)';
+  ctx.strokeStyle = accent ? 'rgba(255, 210, 63, 0.9)' : 'rgba(230, 252, 255, 0.62)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 9);
+  ctx.fill();
+  ctx.stroke();
+  shadowText(ctx, label, x + w / 2, y + h / 2 + 1, accent ? C.accent : C.white, label.length > 4 ? 16 : 22);
+}
+
 function meter(ctx, x, y, w, h, frac, fill, back = 'rgba(230, 252, 255, 0.16)') {
   ctx.fillStyle = back;
   ctx.beginPath();
@@ -106,6 +117,8 @@ export class Hud {
       this.drawRapid(ctx, game);
       this.drawBottom(ctx, game);
       if (game.state === 'playing') {
+        this.drawPushChip(ctx, game);
+        if (game.rapidIndex === 0) this.drawControlRibbon(ctx);
         this.drawFloats(ctx);
         this.drawBanner(ctx);
         if (game.centerBonus) this.drawCenterBonus(ctx, game);
@@ -143,6 +156,41 @@ export class Hud {
 
   drawLivesStatic(ctx, n) {
     for (let i = 0; i < n; i++) this.drawRaftIcon(ctx, 34 + i * 42, 44, 1, false);
+  }
+
+  // The PUSH OFF key is always on screen while playing, with its cooldown, so
+  // the move is discovered even if the title screen was skipped.
+  drawPushChip(ctx, game) {
+    const x = 34;
+    const y = 78;
+    const ready = game.pushCooldown <= 0;
+    keycap(ctx, x, y, 78, 28, 'SPACE', ready);
+    shadowText(ctx, 'PUSH OFF', x + 88, y + 10, ready ? C.accent : 'rgba(230, 252, 255, 0.62)', 15, 'left');
+    shadowText(ctx, ready ? 'READY' : 'RECHARGING', x + 88, y + 26, 'rgba(230, 252, 255, 0.48)', 10, 'left');
+    const frac = ready ? 1 : 1 - game.pushCooldown / TUNING.pushCooldown;
+    meter(ctx, x, y + 36, 176, 5, frac, ready ? C.accent : 'rgba(230, 252, 255, 0.5)', 'rgba(230, 252, 255, 0.14)');
+  }
+
+  // The teaching ribbon: only while the first rapid is running, so it is never
+  // clutter once the player knows the two moves.
+  drawControlRibbon(ctx) {
+    const cx = W / 2;
+    const y = H - 148;
+    ctx.save();
+    ctx.fillStyle = 'rgba(4, 22, 28, 0.62)';
+    ctx.strokeStyle = 'rgba(230, 252, 255, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 312, y, 624, 54, 12);
+    ctx.fill();
+    ctx.stroke();
+    keycap(ctx, cx - 296, y + 11, 104, 32, '← →');
+    shadowText(ctx, 'STEER', cx - 182, y + 21, C.white, 17, 'left');
+    shadowText(ctx, 'slide left / right', cx - 182, y + 38, 'rgba(230, 252, 255, 0.6)', 11, 'left');
+    keycap(ctx, cx - 48, y + 11, 78, 32, 'SPACE', true);
+    shadowText(ctx, 'PUSH OFF', cx + 40, y + 21, C.accent, 17, 'left');
+    shadowText(ctx, 'quick sideways burst', cx + 40, y + 38, 'rgba(230, 252, 255, 0.6)', 11, 'left');
+    ctx.restore();
   }
 
   drawRaftIcon(ctx, x, y, s, shield) {
@@ -328,31 +376,32 @@ export class Hud {
     shadowText(ctx, 'WHITEWATER ARCADE', cx, 392, C.white, 22);
     shadowText(ctx, 'STEER THE RAFT • DODGE THE ROCK • TAKE THE SUPPLY', cx, 428, 'rgba(230, 252, 255, 0.8)', 15);
 
-    // Instruction keys as drawn keycaps.
-    const keys = [
-      ['←', 'STEER LEFT'],
-      ['→', 'STEER RIGHT'],
-      ['SPACE', 'PUSH OFF'],
+    // Three big control cards: what to press, what it does, in plain words.
+    const cards = [
+      { x: cx - 446, w: 282, key: '← →', kw: 126, label: 'STEER', desc: 'slide the raft left / right' },
+      { x: cx - 150, w: 340, key: 'SPACE', kw: 154, label: 'PUSH OFF', desc: 'a quick sideways burst to dodge', hint: 'also starts every run', accent: true },
+      { x: cx + 204, w: 242, key: 'MOUSE', kw: 126, label: 'STEER', desc: 'raft follows your pointer' },
     ];
-    let kx = cx - 276;
-    for (const [key, label] of keys) {
-      const kw = key.length > 2 ? 96 : 48;
-      ctx.fillStyle = 'rgba(230, 252, 255, 0.14)';
-      ctx.strokeStyle = 'rgba(230, 252, 255, 0.6)';
+    const cardY = 470;
+    for (const card of cards) {
+      ctx.fillStyle = card.accent ? 'rgba(255, 210, 63, 0.07)' : 'rgba(4, 22, 28, 0.5)';
+      ctx.strokeStyle = card.accent ? 'rgba(255, 210, 63, 0.5)' : 'rgba(230, 252, 255, 0.24)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(kx, 456, kw, 36, 8);
+      ctx.roundRect(card.x, cardY, card.w, 112, 12);
       ctx.fill();
       ctx.stroke();
-      shadowText(ctx, key, kx + kw / 2, 475, C.white, key.length > 2 ? 15 : 22);
-      shadowText(ctx, label, kx + kw / 2, 508, 'rgba(230, 252, 255, 0.6)', 11);
-      kx += kw + 42;
+      keycap(ctx, card.x + (card.w - card.kw) / 2, cardY + 11, card.kw, 34, card.key, !!card.accent);
+      shadowText(ctx, card.label, card.x + card.w / 2, cardY + 63, card.accent ? C.accent : C.white, 20);
+      shadowText(ctx, card.desc, card.x + card.w / 2, cardY + 83, 'rgba(230, 252, 255, 0.72)', 12);
+      if (card.hint) shadowText(ctx, card.hint, card.x + card.w / 2, cardY + 100, 'rgba(230, 252, 255, 0.5)', 11);
     }
-    shadowText(ctx, 'MOUSE STEERS TOO • R RESTARTS ANY TIME', cx, 554, 'rgba(230, 252, 255, 0.55)', 13);
+    shadowText(ctx, 'PUSH OFF = PADDLE BURST TO THE SIDE • R RESTARTS • M MUTES', cx, 604, 'rgba(230, 252, 255, 0.55)', 13);
 
-    const blink = Math.sin(time * 5) > -0.6;
-    if (blink) shadowText(ctx, 'PRESS SPACE OR CLICK TO PUSH OFF', cx, 606, C.accent, 24);
-    shadowText(ctx, 'HOLD THE CENTRE CURRENT FOR DOUBLE SCORE', cx, 640, 'rgba(230, 252, 255, 0.5)', 13);
+    ctx.save();
+    ctx.globalAlpha = 0.72 + Math.sin(time * 4) * 0.28;
+    shadowText(ctx, 'PRESS SPACE TO PUSH OFF AND START', cx, 640, C.accent, 25);
+    ctx.restore();
   }
 
   drawGameOver(ctx, game, time) {
@@ -371,7 +420,7 @@ export class Hud {
     shadowText(ctx, `SUPPLIES ${game.supplies}   •   COMBO x${comboMult(game.combo)}`, W / 2, 460, 'rgba(230, 252, 255, 0.75)', 15);
 
     const blink = Math.sin(time * 5) > -0.3;
-    if (blink) shadowText(ctx, 'PRESS R TO RESTART', W / 2, 538, C.accent, 27);
+    if (blink) shadowText(ctx, 'PRESS R OR SPACE TO PUSH OFF AGAIN', W / 2, 538, C.accent, 27);
     shadowText(ctx, 'RESTARTS INSTANTLY • KEEP YOUR BEST', W / 2, 574, 'rgba(230, 252, 255, 0.55)', 13);
     shadowText(ctx, `BEST EVER ${fmt(this.best)}`, W / 2, 626, 'rgba(230, 252, 255, 0.45)', 14);
   }

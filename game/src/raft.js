@@ -19,6 +19,7 @@ export class Raft {
     this.wakeTimer = 0;
     this.bob = 0;
     this.paddlePhase = 0;
+    this.pushT = 0;
   }
 
   reset(x) {
@@ -32,6 +33,24 @@ export class Raft {
     this.shield = false;
     this.shieldPop = 0;
     this.wake.length = 0;
+    this.pushT = 0;
+  }
+
+  // PUSH OFF: the crew digs in and kicks the raft sideways. A short burst of
+  // steering speed, so it is a dodge you can feel, not a teleport.
+  pushOff(dir) {
+    this.vx = clamp(this.vx + dir * 470, -820, 820);
+    this.pushT = 0.34;
+    this.wakeTimer = 0;
+    for (let i = 0; i < 7; i++) {
+      this.wake.push({
+        x: this.x - dir * 18 + (Math.random() - 0.5) * 18,
+        y: this.y + 12,
+        r: 6 + Math.random() * 9,
+        life: 0.65,
+        vx: dir * (40 + Math.random() * 90),
+      });
+    }
   }
 
   launch() {
@@ -40,8 +59,8 @@ export class Raft {
 
   // steering: -1 left, 1 right, 0 none. Paddle boost lifts top speed.
   update(dt, steer, speedBoost, river, time) {
-    const accel = TUNING.steerAccel * (1 + speedBoost * 0.18);
-    const max = TUNING.steerMax * (1 + speedBoost * 0.22);
+    const accel = TUNING.steerAccel * (1 + speedBoost * 0.18) * (this.pushT > 0 ? 1.5 : 1);
+    const max = TUNING.steerMax * (1 + speedBoost * 0.22) * (this.pushT > 0 ? 1.36 : 1);
     if (steer !== 0) {
       this.vx += steer * accel * dt;
     } else {
@@ -75,6 +94,7 @@ export class Raft {
       this.jump = 0;
     }
 
+    if (this.pushT > 0) this.pushT -= dt;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.shieldPop > 0) this.shieldPop -= dt;
@@ -140,6 +160,34 @@ export class Raft {
     }
     ctx.globalAlpha = 1;
 
+    // The raft carries its own warm light: the orange that anchors the palette.
+    const glow = ctx.createRadialGradient(x, this.y + 14, 8, x, this.y + 14, 118);
+    glow.addColorStop(0, 'rgba(255, 150, 60, 0.26)');
+    glow.addColorStop(0.5, 'rgba(255, 130, 50, 0.1)');
+    glow.addColorStop(1, 'rgba(255, 130, 50, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 120, this.y - 100, 240, 240);
+
+    // Rooster tail: two arcs of white water thrown clear behind the hull.
+    ctx.strokeStyle = 'rgba(240, 255, 255, 0.5)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 34, this.y + 16);
+    ctx.quadraticCurveTo(x - 64, this.y + 40, x - 40, this.y + 74);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 34, this.y + 16);
+    ctx.quadraticCurveTo(x + 64, this.y + 40, x + 40, this.y + 74);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(240, 255, 255, 0.4)';
+    for (let i = 0; i < 6; i++) {
+      const t = i / 6;
+      const side = i % 2 === 0 ? -1 : 1;
+      ctx.beginPath();
+      ctx.arc(x + side * (34 + t * 30), this.y + 24 + t * 54, 1.4 + t * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Shadow on the water, smaller while airborne.
     ctx.fillStyle = `rgba(2, 22, 28, ${0.34 - lift * 0.006})`;
     ctx.beginPath();
@@ -195,6 +243,29 @@ export class Raft {
       ctx.lineTo(px + this.tilt * 10, 11);
       ctx.stroke();
     }
+
+    // A saffron pennant snaps off the stern: the raft's silhouette at a glance.
+    ctx.strokeStyle = C.raftDark;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-30, -14);
+    ctx.lineTo(-33, -52);
+    ctx.stroke();
+    ctx.fillStyle = C.accent;
+    ctx.beginPath();
+    ctx.moveTo(-32, -52);
+    const flap = Math.sin(time * 7) * 3;
+    ctx.quadraticCurveTo(-16, -48 + flap, -6, -42 + flap * 0.5);
+    ctx.quadraticCurveTo(-20, -38, -32, -36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 140, 50, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(-31, -50);
+    ctx.quadraticCurveTo(-19, -47 + flap, -11, -43 + flap * 0.6);
+    ctx.quadraticCurveTo(-21, -41, -31, -40);
+    ctx.closePath();
+    ctx.fill();
 
     // Two riders in orange life vests, paddles dipping with the stroke.
     for (let i = 0; i < 2; i++) {

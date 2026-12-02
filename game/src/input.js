@@ -9,6 +9,7 @@ export class Input {
     this.pointerX = null;
     this.pointerOn = false;
     this.startPressed = false;
+    this.pushPressed = false;
     this.restartPressed = false;
     this.mutePressed = false;
     this.onFirstGesture = null;
@@ -21,7 +22,11 @@ export class Input {
       this.touch();
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.left = true;
       if (e.code === 'ArrowRight' || e.code === 'KeyD') this.right = true;
-      if (e.code === 'Space' || e.code === 'Enter') {
+      if (e.code === 'Space') {
+        this.startPressed = true;
+        this.pushPressed = true;
+        e.preventDefault();
+      } else if (e.code === 'Enter') {
         this.startPressed = true;
         e.preventDefault();
       }
@@ -90,6 +95,7 @@ export class Input {
 
   endFrame() {
     this.startPressed = false;
+    this.pushPressed = false;
     this.restartPressed = false;
     this.mutePressed = false;
   }

@@ -36,6 +36,8 @@ export class River {
     this.trees = [];
     this.cliffRocks = [];
     this.spray = [];
+    this.crests = [];
+    this.glints = [];
 
     // Long white foam lines drawn on the water, scrolling downward.
     for (let i = 0; i < 46; i++) {
@@ -56,6 +58,27 @@ export class River {
         r: this.rng.range(0.8, 2.6),
         speed: this.rng.range(0.8, 1.6),
         alpha: this.rng.range(0.2, 0.7),
+      });
+    }
+    // Short breaking crests: the whitewater signature that reads at a glance.
+    for (let i = 0; i < 34; i++) {
+      this.crests.push({
+        x: this.rng.range(RIVER_LEFT + 14, RIVER_RIGHT - 14),
+        y: this.rng.range(-100, H),
+        w: this.rng.range(26, 88),
+        h: this.rng.range(4, 11),
+        alpha: this.rng.range(0.25, 0.7),
+        speed: this.rng.range(0.9, 1.5),
+      });
+    }
+    // Sun glitter, the warm half of the palette, sprinkled over the cool water.
+    for (let i = 0; i < 38; i++) {
+      this.glints.push({
+        x: this.rng.range(RIVER_LEFT + 20, RIVER_RIGHT - 20),
+        y: this.rng.range(-40, H),
+        r: this.rng.range(1, 2.8),
+        phase: this.rng.range(0, Math.PI * 2),
+        speed: this.rng.range(0.8, 1.4),
       });
     }
     // Forested banks: trees with a trunk and two canopy blobs.
@@ -126,6 +149,23 @@ export class River {
         b.x = this.rng.range(RIVER_LEFT + 10, RIVER_RIGHT - 10);
       }
     }
+    for (const c of this.crests) {
+      c.y += speed * c.speed * dt;
+      if (c.y > H + 30) {
+        c.y = -30;
+        c.x = this.rng.range(RIVER_LEFT + 14, RIVER_RIGHT - 14);
+        c.w = this.rng.range(26, 88);
+        c.h = this.rng.range(4, 11);
+        c.alpha = this.rng.range(0.25, 0.7);
+      }
+    }
+    for (const g of this.glints) {
+      g.y += speed * g.speed * 0.55 * dt;
+      if (g.y > H + 10) {
+        g.y = -10;
+        g.x = this.rng.range(RIVER_LEFT + 20, RIVER_RIGHT - 20);
+      }
+    }
     for (const t of this.trees) {
       t.y += speed * 0.14 * dt;
       if (t.y > H + 150) {
@@ -182,44 +222,113 @@ export class River {
     ctx.fillStyle = C.night;
     ctx.fillRect(0, 0, W, H);
 
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, C.waterDeep);
-    grad.addColorStop(0.45, C.waterMid);
-    grad.addColorStop(1, C.waterDeep);
-    ctx.fillStyle = grad;
+    // The river shape, clipped once so every light effect stays on the water.
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(this.edgeLeft(-20), -20);
     for (let y = -20; y <= H + 20; y += 22) ctx.lineTo(this.edgeLeft(y), y);
     ctx.lineTo(this.edgeRight(H + 20), H + 20);
     for (let y = H + 20; y >= -20; y -= 22) ctx.lineTo(this.edgeRight(y), y);
     ctx.closePath();
-    ctx.fill();
+    ctx.clip();
 
-    // Deep shadow along each bank.
+    // Deep, cold glacial water with a brighter throat down the middle.
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, C.waterDeep);
+    grad.addColorStop(0.3, C.waterMid);
+    grad.addColorStop(0.58, '#12788a');
+    grad.addColorStop(0.82, '#0c5d71');
+    grad.addColorStop(1, C.waterEdge);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Warm low sun upstream: the gold half of the signature palette.
+    const sun = ctx.createLinearGradient(0, -60, 0, 560);
+    sun.addColorStop(0, 'rgba(255, 174, 84, 0.30)');
+    sun.addColorStop(0.28, 'rgba(255, 174, 84, 0.12)');
+    sun.addColorStop(0.72, 'rgba(255, 154, 70, 0.03)');
+    sun.addColorStop(1, 'rgba(255, 154, 70, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, H);
+
+    // One broad shaft of sunlight raking across the water from the left bank.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(RIVER_LEFT - 40, -20);
+    ctx.lineTo(RIVER_MID + 120, -20);
+    ctx.lineTo(RIVER_MID + 430, H + 20);
+    ctx.lineTo(RIVER_LEFT + 250, H + 20);
+    ctx.closePath();
+    const shaft = ctx.createLinearGradient(RIVER_LEFT, 0, RIVER_MID + 420, H);
+    shaft.addColorStop(0, 'rgba(255, 208, 140, 0.13)');
+    shaft.addColorStop(0.55, 'rgba(255, 190, 120, 0.05)');
+    shaft.addColorStop(1, 'rgba(255, 190, 120, 0)');
+    ctx.fillStyle = shaft;
+    ctx.fill();
+    ctx.restore();
+
+    // Dark water piled against each bank gives the channel depth.
     for (const side of [-1, 1]) {
-      const g = ctx.createLinearGradient(side < 0 ? RIVER_LEFT : RIVER_RIGHT, 0, side < 0 ? RIVER_LEFT + 70 : RIVER_RIGHT - 70, 0);
-      g.addColorStop(0, 'rgba(2, 30, 38, 0.8)');
-      g.addColorStop(1, 'rgba(2, 30, 38, 0)');
+      const edge = side < 0 ? RIVER_LEFT : RIVER_RIGHT;
+      const g = ctx.createLinearGradient(edge, 0, edge - side * 110, 0);
+      g.addColorStop(0, 'rgba(1, 16, 24, 0.82)');
+      g.addColorStop(0.5, 'rgba(1, 20, 28, 0.3)');
+      g.addColorStop(1, 'rgba(1, 20, 28, 0)');
       ctx.fillStyle = g;
-      ctx.fillRect(side < 0 ? RIVER_LEFT - 20 : RIVER_MID, 0, side < 0 ? CENTER_HALF + 120 : RIVER_RIGHT - RIVER_MID + 20, H);
+      ctx.fillRect(Math.min(edge, edge - side * 110), 0, 110, H);
     }
 
-    // The fast centre lane: brighter water and chevrons racing downstream.
-    const lane = ctx.createLinearGradient(RIVER_MID - CENTER_HALF, 0, RIVER_MID + CENTER_HALF, 0);
+    // A dark head of the rapid behind the HUD, so the numbers always read.
+    const shade = ctx.createLinearGradient(0, 0, 0, 170);
+    shade.addColorStop(0, 'rgba(2, 14, 21, 0.62)');
+    shade.addColorStop(0.6, 'rgba(2, 14, 21, 0.18)');
+    shade.addColorStop(1, 'rgba(2, 14, 21, 0)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, 170);
+
+    // The fast centre lane: brighter water, a warm core, chevrons racing down it.
+    const laneW = CENTER_HALF * 1.15;
+    const lane = ctx.createLinearGradient(RIVER_MID - laneW, 0, RIVER_MID + laneW, 0);
     lane.addColorStop(0, 'rgba(38, 150, 160, 0)');
-    lane.addColorStop(0.5, 'rgba(70, 190, 196, 0.3)');
+    lane.addColorStop(0.42, 'rgba(77, 205, 208, 0.26)');
+    lane.addColorStop(0.5, 'rgba(226, 190, 120, 0.16)');
+    lane.addColorStop(0.58, 'rgba(77, 205, 208, 0.26)');
     lane.addColorStop(1, 'rgba(38, 150, 160, 0)');
     ctx.fillStyle = lane;
-    ctx.fillRect(RIVER_MID - CENTER_HALF, 0, CENTER_HALF * 2, H);
+    ctx.fillRect(RIVER_MID - laneW, 0, laneW * 2, H);
+
+    // Caustics: two slow sine ribbons of light crawling with the current.
+    ctx.lineCap = 'round';
+    for (const [spacing, drift, alpha, warm] of [[58, 0.55, 0.1, false], [92, 0.9, 0.07, true]]) {
+      ctx.strokeStyle = warm ? `rgba(255, 205, 130, ${alpha})` : `rgba(170, 246, 248, ${alpha})`;
+      ctx.lineWidth = warm ? 2 : 3;
+      const off = (this.scroll * drift) % spacing;
+      for (let y = -spacing + off; y < H + spacing; y += spacing) {
+        ctx.beginPath();
+        for (let x = RIVER_LEFT + 16, i = 0; x <= RIVER_RIGHT - 16; x += 26, i++) {
+          const yy = y + Math.sin(x * 0.016 + y * 0.05 + this.time * 1.1) * 6 + Math.sin(x * 0.007 - this.time * 0.6) * 4;
+          if (i === 0) ctx.moveTo(x, yy);
+          else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+    }
 
     ctx.save();
-    ctx.globalAlpha = 0.32;
-    ctx.strokeStyle = C.foam;
+    ctx.globalAlpha = 0.4;
+    ctx.lineCap = 'round';
     ctx.lineWidth = 3;
     const step = 90;
     const off = (this.scroll * 1.45) % step;
     for (let y = -step + off; y < H + step; y += step) {
       const wobble = Math.sin(y * 0.02 + rapidIndex) * 14;
+      ctx.strokeStyle = 'rgba(255, 216, 150, 0.5)';
+      ctx.beginPath();
+      ctx.moveTo(RIVER_MID - 70 + wobble, y + 4);
+      ctx.lineTo(RIVER_MID + wobble, y + 20);
+      ctx.lineTo(RIVER_MID + 70 + wobble, y + 4);
+      ctx.stroke();
+      ctx.strokeStyle = C.foam;
       ctx.beginPath();
       ctx.moveTo(RIVER_MID - 70 + wobble, y);
       ctx.lineTo(RIVER_MID + wobble, y + 16);
@@ -249,30 +358,90 @@ export class River {
     }
     ctx.globalAlpha = 1;
 
-    // Foam where the water meets the rocks on each side.
-    ctx.strokeStyle = C.foamSoft;
-    ctx.lineWidth = 4;
-    for (const side of [-1, 1]) {
+    // Breaking crests: a dark trough under a white lip, with a hot gold rim
+    // where the low sun catches the foam. This is the river's signature texture.
+    ctx.lineCap = 'round';
+    for (const c of this.crests) {
+      const lift = Math.sin(this.time * 2.2 + c.x * 0.021) * 2;
+      const y = c.y + lift;
+      ctx.strokeStyle = 'rgba(2, 24, 32, 0.34)';
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
-      const edge = side < 0 ? RIVER_LEFT : RIVER_RIGHT;
-      for (let y = 0; y <= H; y += 24) {
-        const wob = Math.sin(y * 0.05 + this.time * 3 + side) * 4;
-        const x = edge + side * -6 + wob;
-        if (y === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      ctx.moveTo(c.x - c.w / 2, y + 3);
+      ctx.quadraticCurveTo(c.x, y - c.h + 3, c.x + c.w / 2, y + 3);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(245, 255, 255, ${c.alpha})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(c.x - c.w / 2, y);
+      ctx.quadraticCurveTo(c.x, y - c.h, c.x + c.w / 2, y);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 198, 112, ${c.alpha * 0.55})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(c.x - c.w * 0.34, y + 2.4);
+      ctx.quadraticCurveTo(c.x, y - c.h * 0.55 + 2.4, c.x + c.w * 0.34, y + 2.4);
       ctx.stroke();
     }
 
-    // Distance timed ripple lines for the current.
-    ctx.strokeStyle = 'rgba(210, 250, 255, 0.08)';
-    ctx.lineWidth = 1.5;
-    for (let y = (this.scroll * 0.6) % 60; y < H; y += 60) {
+    // Sun glitter: warm four-point sparks that wink with the current.
+    for (const g of this.glints) {
+      const tw = 0.35 + Math.max(0, Math.sin(this.time * 3.1 + g.phase)) * 0.65;
+      ctx.fillStyle = `rgba(255, 214, 150, ${tw * 0.7})`;
+      ctx.fillRect(g.x - g.r * 2.6, g.y - 0.8, g.r * 5.2, 1.6);
+      ctx.fillRect(g.x - 0.8, g.y - g.r * 2.2, 1.6, g.r * 4.4);
+      ctx.fillStyle = `rgba(255, 248, 225, ${tw * 0.8})`;
       ctx.beginPath();
-      ctx.moveTo(RIVER_LEFT + 20, y);
-      ctx.lineTo(RIVER_RIGHT - 20, y);
-      ctx.stroke();
+      ctx.arc(g.x, g.y, g.r * 0.7, 0, Math.PI * 2);
+      ctx.fill();
     }
+
+    // Foam where the water meets the rocks on each side: a gold-lit lip and a
+    // white churn with spray spikes, so the channel edge is never a flat line.
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? RIVER_LEFT : RIVER_RIGHT;
+      const line = (offset, wobble) => {
+        ctx.beginPath();
+        for (let y = -10; y <= H + 10; y += 18) {
+          const wob = Math.sin(y * 0.05 + this.time * 3 + side) * 4 + Math.sin(y * 0.017 + side) * 3;
+          const x = edge + side * offset + wob * wobble;
+          if (y === -10) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      ctx.strokeStyle = 'rgba(255, 190, 105, 0.35)';
+      ctx.lineWidth = 9;
+      line(-10, 1.4);
+      ctx.strokeStyle = C.foamSoft;
+      ctx.lineWidth = 4;
+      line(-6, 1);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.6;
+      line(-3, 0.6);
+      // Spray spikes kicked off the rocks.
+      ctx.fillStyle = 'rgba(240, 255, 255, 0.55)';
+      for (let i = 0; i < 10; i++) {
+        const sy = ((i * 83 + this.scroll * 0.5) % (H + 40)) - 20;
+        const sx = edge + side * -(8 + ((i * 37) % 12));
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.4 + (i % 3) * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Long ripple lines tie the surface together and carry the eye downstream.
+    for (const [gap, alpha, width] of [[60, 0.06, 1.5], [34, 0.035, 1]]) {
+      ctx.strokeStyle = `rgba(220, 252, 255, ${alpha})`;
+      ctx.lineWidth = width;
+      for (let y = (this.scroll * 0.6) % gap; y < H; y += gap) {
+        ctx.beginPath();
+        ctx.moveTo(RIVER_LEFT + 20, y);
+        ctx.lineTo(RIVER_RIGHT - 20, y + 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   drawBanks(ctx) {
@@ -309,62 +478,130 @@ export class River {
         ctx.stroke();
       }
 
-      // Moss along the cliff top edge.
+      const edgePath = (offset) => {
+        ctx.beginPath();
+        for (let y = 0; y <= H + 20; y += 18) {
+          const x = (side < 0 ? this.edgeLeft(y) : this.edgeRight(y)) + side * offset;
+          if (y === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+
+      // The low sun catches the river-facing lip of the cliff in warm gold.
+      ctx.strokeStyle = 'rgba(255, 190, 110, 0.42)';
+      ctx.lineWidth = 4;
+      edgePath(-2);
+
+      // Deep moss, then a lit moss edge: two greens instead of a flat band.
       ctx.strokeStyle = C.moss;
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      for (let y = 0; y <= H + 20; y += 18) {
-        const x = (side < 0 ? this.edgeLeft(y) : this.edgeRight(y)) + side * -2;
-        if (y === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      ctx.lineWidth = 11;
+      edgePath(-6);
+      ctx.strokeStyle = C.mossLight;
+      ctx.lineWidth = 2.5;
+      edgePath(-1);
+
+      // Broken strata and grass tufts break up the rock face.
+      ctx.strokeStyle = 'rgba(12, 18, 14, 0.4)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 7; i++) {
+        const y = ((i * 131 + this.scroll * 0.12) % (H + 60)) - 30;
+        const x = side < 0 ? 8 + (i % 3) * 34 : W - 8 - (i % 3) * 34;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + side * (22 + (i % 2) * 18), y + 10);
+        ctx.stroke();
       }
-      ctx.stroke();
+      ctx.strokeStyle = C.mossLight;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const y = ((i * 97 + this.scroll * 0.18) % (H + 40)) - 20;
+        const x = side < 0 ? 18 + (i % 4) * 26 : W - 18 - (i % 4) * 26;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + side * 4, y - 7);
+        ctx.moveTo(x + side * 2, y);
+        ctx.lineTo(x + side * 8, y - 5);
+        ctx.stroke();
+      }
     }
 
-    // Bank boulders.
+    // Bank boulders, warm-lit on the river side and mossy on top.
     for (const r of this.cliffRocks) {
-      ctx.fillStyle = C.cliffDark;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
       ctx.beginPath();
-      ctx.arc(r.x + 2, r.y + 2, r.r, 0, Math.PI * 2);
+      ctx.arc(r.x + 3, r.y + 3, r.r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = C.cliffLight;
+      ctx.fillStyle = C.cliffDark;
       ctx.beginPath();
       ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = C.cliffLight;
+      ctx.beginPath();
+      ctx.arc(r.x - r.r * 0.2, r.y - r.r * 0.25, r.r * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 186, 100, 0.28)';
+      ctx.beginPath();
+      ctx.arc(r.x + r.r * 0.35, r.y - r.r * 0.3, r.r * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      if (r.r > 9) {
+        ctx.fillStyle = C.moss;
+        ctx.beginPath();
+        ctx.ellipse(r.x - r.r * 0.15, r.y - r.r * 0.55, r.r * 0.5, r.r * 0.22, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Trees: shadow, trunk, two canopies.
+    // Trees: shadow, trunk, three canopies, warm rim from the sun side.
     for (const t of this.trees) {
       const s = t.s;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
       ctx.beginPath();
-      ctx.ellipse(t.x + 7 * s, t.y + 9 * s, 22 * s, 14 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(t.x + 7 * s, t.y + 9 * s, 24 * s, 15 * s, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = C.treeDark;
-      ctx.fillRect(t.x - 3 * s, t.y - 2 * s, 6 * s, 20 * s);
+      ctx.fillRect(t.x - 3 * s, t.y - 2 * s, 6 * s, 22 * s);
       ctx.fillStyle = t.hue > 0.5 ? C.tree : C.treeDark;
       ctx.beginPath();
-      ctx.arc(t.x - 9 * s, t.y - 10 * s, 16 * s, 0, Math.PI * 2);
-      ctx.arc(t.x + 9 * s, t.y - 13 * s, 18 * s, 0, Math.PI * 2);
-      ctx.arc(t.x, t.y - 24 * s, 14 * s, 0, Math.PI * 2);
+      ctx.arc(t.x - 10 * s, t.y - 10 * s, 16 * s, 0, Math.PI * 2);
+      ctx.arc(t.x + 10 * s, t.y - 13 * s, 18 * s, 0, Math.PI * 2);
+      ctx.arc(t.x, t.y - 25 * s, 14 * s, 0, Math.PI * 2);
+      ctx.arc(t.x - 2 * s, t.y - 4 * s, 15 * s, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = C.mossLight;
+      // Sunlit top-left leaves on every canopy.
+      ctx.fillStyle = t.hue > 0.5 ? C.treeLight : C.moss;
       ctx.beginPath();
-      ctx.arc(t.x - 5 * s, t.y - 22 * s, 7 * s, 0, Math.PI * 2);
+      ctx.arc(t.x - 8 * s, t.y - 20 * s, 8 * s, 0, Math.PI * 2);
+      ctx.arc(t.x + 6 * s, t.y - 24 * s, 7 * s, 0, Math.PI * 2);
+      ctx.arc(t.x - 13 * s, t.y - 13 * s, 5 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 214, 140, 0.22)';
+      ctx.beginPath();
+      ctx.arc(t.x - 13 * s, t.y - 25 * s, 4 * s, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Waterline highlight over the stones.
-    ctx.strokeStyle = 'rgba(236, 253, 255, 0.4)';
-    ctx.lineWidth = 2;
+    // Waterline highlight over the stones, with a gold sparkle on the lip.
     for (let y = -20; y < H + 20; y += 26) {
+      ctx.strokeStyle = 'rgba(255, 206, 140, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(this.edgeLeft(y) - 7, y);
+      ctx.lineTo(this.edgeLeft(y) + 5, y + 8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(this.edgeRight(y) + 7, y);
+      ctx.lineTo(this.edgeRight(y) - 5, y + 8);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(240, 255, 255, 0.5)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(this.edgeLeft(y) - 10, y);
-      ctx.lineTo(this.edgeLeft(y) + 4, y + 8);
+      ctx.lineTo(this.edgeLeft(y) + 2, y + 6);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(this.edgeRight(y) + 10, y);
-      ctx.lineTo(this.edgeRight(y) - 4, y + 8);
+      ctx.lineTo(this.edgeRight(y) - 2, y + 6);
       ctx.stroke();
     }
   }

@@ -65,6 +65,29 @@ export class HazardField {
         });
       }
       this.rocks.push({ id, kind: 'rock', x, y: y0, r, shape, drift: this.rng.range(-10, 10), rot: this.rng.range(0, TAU), spin: this.rng.range(-0.5, 0.5) });
+      // Boulder twins: two rocks shove through together. More variety to read,
+      // still two ordinary collision circles with a lane between them.
+      if (!at && difficulty > 1.1 && this.rng.next() < 0.18) {
+        const sr = r * this.rng.range(0.48, 0.64);
+        const side = this.rng.next() < 0.5 ? -1 : 1;
+        const sx = clamp(x + side * (r + sr + this.rng.range(20, 52)), RIVER_LEFT + sr, RIVER_RIGHT - sr);
+        const sshape = [];
+        const sn = 7;
+        for (let i = 0; i < sn; i++) {
+          sshape.push({ a: (i / sn) * TAU, r: sr * this.rng.range(0.76, 1.06) });
+        }
+        this.rocks.push({
+          id: this.idSeed++,
+          kind: 'rock',
+          x: sx,
+          y: y0 - this.rng.range(10, 34),
+          r: sr,
+          shape: sshape,
+          drift: -side * this.rng.range(4, 12),
+          rot: this.rng.range(0, TAU),
+          spin: this.rng.range(-0.5, 0.5),
+        });
+      }
     } else if (kind === 'log') {
       this.logs.push({
         id,
@@ -232,11 +255,16 @@ export class HazardField {
   drawRock(ctx, r) {
     ctx.save();
     ctx.translate(r.x, r.y);
-    // Shadow in the water.
-    ctx.fillStyle = 'rgba(2, 24, 30, 0.4)';
+    // Shadow in the water, then a cold up-current halo.
+    ctx.fillStyle = 'rgba(2, 24, 30, 0.45)';
     ctx.beginPath();
-    ctx.ellipse(5, 7, r.r * 1.02, r.r * 0.72, 0, 0, TAU);
+    ctx.ellipse(5, 8, r.r * 1.05, r.r * 0.74, 0, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(210, 252, 255, 0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 3, r.r * 1.28, r.r * 0.9, 0, 0, TAU);
+    ctx.stroke();
 
     ctx.rotate(r.rot);
     ctx.beginPath();
@@ -266,20 +294,48 @@ export class HazardField {
     ctx.closePath();
     ctx.fillStyle = C.rockLight;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 250, 235, 0.25)';
-    ctx.lineWidth = 2;
+    // Sunlit top edge: the same warm/cool split as the river.
+    ctx.strokeStyle = 'rgba(255, 214, 150, 0.5)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-r.r * 0.5, -r.r * 0.35);
-    ctx.lineTo(-r.r * 0.1, -r.r * 0.7);
+    for (let i = 0; i < 4; i++) {
+      const p = r.shape[i];
+      const x = Math.cos(p.a) * p.r * 0.94;
+      const y = Math.sin(p.a) * p.r * 0.94;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
     ctx.stroke();
+
+    // Wet moss on the shoulders of the boulder.
+    ctx.fillStyle = C.rockMoss;
+    for (let i = 0; i < 3; i++) {
+      const a = -0.9 + i * 0.62 + ((r.id * 17) % 10) * 0.03;
+      const rad = r.r * (0.52 + (i % 2) * 0.13);
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * rad, Math.sin(a) * rad, r.r * 0.22, r.r * 0.12, a, 0, TAU);
+      ctx.fill();
+    }
     ctx.restore();
 
-    // Foam collar where the rock breaks the current.
-    ctx.strokeStyle = 'rgba(240, 253, 255, 0.55)';
+    // Foam collar and spray where the rock breaks the current.
+    ctx.strokeStyle = 'rgba(240, 253, 255, 0.6)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(r.x, r.y + r.r * 0.78, r.r * 0.9, r.r * 0.3, 0, 0.1, Math.PI - 0.1);
+    ctx.ellipse(r.x, r.y + r.r * 0.78, r.r * 0.92, r.r * 0.32, 0, 0.1, Math.PI - 0.1);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 200, 120, 0.3)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y + r.r * 0.86, r.r * 0.7, r.r * 0.22, 0, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      const t = ((r.id * 37 + i * 11) % 10) / 10;
+      ctx.fillStyle = `rgba(240, 255, 255, ${0.35 + t * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(r.x - r.r * 0.5 + t * r.r, r.y - r.r * 0.9 - t * 8, 1.4 + t * 1.6, 0, TAU);
+      ctx.fill();
+    }
   }
 
   drawLog(ctx, l) {
@@ -297,7 +353,13 @@ export class HazardField {
     ctx.strokeStyle = C.rockDark;
     ctx.lineWidth = 3;
     ctx.stroke();
-    // Grain and a broken branch.
+    // Wet top light and grain.
+    ctx.strokeStyle = 'rgba(255, 214, 150, 0.4)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-l.w / 2 + 10, -l.h / 2 + 4);
+    ctx.lineTo(l.w / 2 - 12, -l.h / 2 + 3);
+    ctx.stroke();
     ctx.strokeStyle = C.logLight;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -307,6 +369,15 @@ export class HazardField {
     ctx.fillStyle = C.logLight;
     ctx.beginPath();
     ctx.ellipse(0, 2, l.w * 0.34, 3, 0.2, 0, TAU);
+    ctx.fill();
+    // Moss along the upstream face.
+    ctx.fillStyle = 'rgba(76, 107, 61, 0.9)';
+    ctx.beginPath();
+    ctx.ellipse(-l.w * 0.18, -l.h * 0.28, l.w * 0.2, l.h * 0.2, 0.1, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 206, 140, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(l.w * 0.3, -l.h * 0.34, l.w * 0.16, 2, 0, 0, TAU);
     ctx.fill();
     ctx.strokeStyle = C.log;
     ctx.lineWidth = 4;
