@@ -216,7 +216,7 @@ export class Raft {
       ctx.roundRect(-6, 4, 12, 12, 4);
       ctx.fill();
       // Paddle shaft and blade.
-      ctx.strokeStyle = C.woodLight;
+      ctx.strokeStyle = C.logLight;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(0, 6);

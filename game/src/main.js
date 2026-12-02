@@ -251,6 +251,7 @@ export class Game {
     if (e.type === 'hit') {
       const result = this.raft.takeHit();
       if (result === 'shield') {
+        this.shield = false;
         this.sfx.shieldPop();
         this.hud.addFloat('SHIELD HELD!', this.raft.x, this.raft.y - 50, C.vest, 26);
         return;
@@ -305,6 +306,7 @@ export class Game {
       this.sfx.power();
       this.hud.addFloat('PADDLE POWER!', x, y - 22, C.paddle, 24);
     } else if (kind === 'vest') {
+      this.raft.shield = true;
       this.shield = true;
       this.sfx.power();
       this.hud.addFloat('LIFE VEST!', x, y - 22, C.vest, 26);
