@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>RAPID RUSH — Whitewater Arcade</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #04161c;
+        overflow: hidden;
+      }
+      body {
+        display: grid;
+        place-items: center;
+      }
+      #game {
+        width: min(100vw, 177.78vh);
+        height: min(100vh, 56.25vw);
+        display: block;
+        background: #071d24;
+        box-shadow: 0 0 60px rgba(0, 0, 0, 0.65);
+        touch-action: none;
+        cursor: crosshair;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" width="1280" height="720" aria-label="RAPID RUSH whitewater arcade: steer the raft down the river"></canvas>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
