@@ -116,7 +116,7 @@ export function applyShot(game) {
     game.supplies = 24;
     game.combo = 0;
     game.lives = 0;
-    game.maxRapid = game.rapidFor(2);
+    game.maxRapid = game.rapid;
     game.deathReason = 'HIT A ROCK!';
     game.state = 'over';
     game.hazards.spawn(game.rapidFor(1), 2, 300);
@@ -134,6 +134,9 @@ export function applyShot(game) {
       guard++;
     }
     fillMaw(game);
+    // The fill-in run may have taken a hit; the shot is the rapid, not the damage.
+    game.hud.floats = game.hud.floats.filter((f) => !f.text.startsWith('HIT'));
+    game.lives = 3;
     game.hud.announce(game.rapid);
     game.hud.bannerT = 1.2;
     if (game.combo < 4) {
@@ -144,22 +147,22 @@ export function applyShot(game) {
     return true;
   }
 
-  // Dense mid-rapid gameplay: RAPID 3+ with a live combo and a fresh CLOSE! call.
+  // Dense mid-rapid gameplay: RAPID 3 with a live combo and a fresh CLOSE! call.
   game.begin();
   let frames = 0;
-  let wantFloat = true;
   while (frames < 60 * 150) {
     stepShot(game);
     frames++;
     if (game.state !== 'playing') break;
-    const closeFloat = game.hud.floats.some((f) => f.text.startsWith('CLOSE'));
-    const ready = game.rapidIndex >= 2 && game.combo >= 4 && game.score > 9000;
-    if (ready && (!wantFloat || closeFloat)) break;
+    if (game.rapidIndex >= 2 && game.combo >= 4) break;
   }
   if (game.state !== 'playing') {
     game.begin();
     for (let i = 0; i < 900; i++) stepShot(game);
   }
+  // Let the rapid-clear banner and its float clear the screen so the cover is
+  // settled mid-rapid gameplay rather than a transition frame.
+  for (let i = 0; i < 210; i++) stepShot(game);
   // Guarantee a readable CLOSE! on screen for the cover, spawned from a real
   // near-miss rule if the run has not just produced one.
   if (!game.hud.floats.some((f) => f.text.startsWith('CLOSE'))) {

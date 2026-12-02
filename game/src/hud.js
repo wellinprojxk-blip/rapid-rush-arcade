@@ -419,8 +419,10 @@ export class Hud {
     shadowText(ctx, `RAPID ${game.maxRapid.n} — ${game.maxRapid.name}`, W / 2, 432, C.foam, 18);
     shadowText(ctx, `SUPPLIES ${game.supplies}   •   COMBO x${comboMult(game.combo)}`, W / 2, 460, 'rgba(230, 252, 255, 0.75)', 15);
 
-    const blink = Math.sin(time * 5) > -0.3;
-    if (blink) shadowText(ctx, 'PRESS R OR SPACE TO PUSH OFF AGAIN', W / 2, 538, C.accent, 27);
+    ctx.save();
+    ctx.globalAlpha = 0.7 + Math.sin(time * 4) * 0.3;
+    shadowText(ctx, 'PRESS R OR SPACE TO PUSH OFF AGAIN', W / 2, 538, C.accent, 27);
+    ctx.restore();
     shadowText(ctx, 'RESTARTS INSTANTLY • KEEP YOUR BEST', W / 2, 574, 'rgba(230, 252, 255, 0.55)', 13);
     shadowText(ctx, `BEST EVER ${fmt(this.best)}`, W / 2, 626, 'rgba(230, 252, 255, 0.45)', 14);
   }
